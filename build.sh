@@ -31,7 +31,7 @@ if [[ ! -f "$key_path" ]]; then
     chmod 600 "$key_path"
 fi
 "$bt/apksigner" sign --ks "$key_path" --ks-key-alias shorts-guard --ks-pass pass:android --key-pass pass:android \
-    --out ShortsGuard-0.3.3.apk build/aligned.apk
-"$bt/apksigner" verify --verbose --print-certs ShortsGuard-0.3.3.apk
-sha256sum ShortsGuard-0.3.3.apk > ShortsGuard-0.3.3.apk.sha256
-echo 'Built ShortsGuard-0.3.3.apk'
+    --out ShortsGuard-0.3.4.apk build/aligned.apk
+"$bt/apksigner" verify --verbose --print-certs ShortsGuard-0.3.4.apk
+sha256sum ShortsGuard-0.3.4.apk > ShortsGuard-0.3.4.apk.sha256
+echo 'Built ShortsGuard-0.3.4.apk'

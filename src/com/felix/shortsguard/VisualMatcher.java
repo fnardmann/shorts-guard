@@ -6,6 +6,8 @@ import java.util.Locale;
 public final class VisualMatcher {
     public static final int WIDTH = 960, HEIGHT = 540;
     private static final int SIZE = 24, N = SIZE * SIZE, RANGE = 12;
+    private static final int CACHE_RANGE = RANGE + 1, CACHE_SIDE = 2 * CACHE_RANGE + 1;
+    private static final int PATCH = SIZE + 2 * CACHE_RANGE, STRIDE = PATCH + 1;
     private static final int[] X = {640, 688, 736, 784};
     private static final int Y = 462;
     private final double[][] weights = new double[4][N];
@@ -42,39 +44,37 @@ public final class VisualMatcher {
     public Result detect(int[] argb, int width, int height) {
         Result best = new Result();
         if (width != WIDTH || height != HEIGHT || argb.length != width * height) return best;
-        int[] gray = new int[argb.length];
-        for (int i = 0; i < argb.length; i++) {
-            int p = argb[i];
-            gray[i] = (77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8;
-        }
-        // Shared translation preserves the spacing and order of the four icons.
-        // A little per-icon tolerance accounts for antialiasing and half pixels.
-        int cacheRange = RANGE + 1, side = 2 * cacheRange + 1;
-        double[][] cache = new double[4][side * side];
+        // Convert only the pixels reachable by the four template searches.
+        int[] gray = new int[PATCH * PATCH];
+        int[] sums = new int[STRIDE * STRIDE], squares = new int[STRIDE * STRIDE];
+        double[][] cache = new double[4][CACHE_SIDE * CACHE_SIDE];
         for (int k = 0; k < 4; k++) {
-            for (int dy = -cacheRange; dy <= cacheRange; dy++) {
-                for (int dx = -cacheRange; dx <= cacheRange; dx++) {
-                    cache[k][(dy + cacheRange) * side + dx + cacheRange] =
-                        correlation(gray, X[k] + dx, Y + dy, weights[k]);
+            loadPatch(argb, X[k] - CACHE_RANGE, Y - CACHE_RANGE, gray, sums, squares);
+            for (int y = 0; y < CACHE_SIDE; y++) {
+                for (int x = 0; x < CACHE_SIDE; x++) {
+                    cache[k][y * CACHE_SIDE + x] = correlation(gray, sums, squares, x, y, weights[k]);
                 }
             }
         }
+        // Shared translation preserves the spacing and order of the four icons.
+        // A little per-icon tolerance accounts for antialiasing and half pixels.
+        double[] scores = new double[4];
         double bestQuality = -1;
         for (int dy = -RANGE; dy <= RANGE; dy++) {
             for (int dx = -RANGE; dx <= RANGE; dx++) {
-                double[] scores = new double[4];
                 double min = 1, mean = 0;
                 for (int k = 0; k < 4; k++) {
                     double score = 0;
                     for (int ly = -1; ly <= 1; ly++) for (int lx = -1; lx <= 1; lx++) {
-                        score = Math.max(score, cache[k][(dy + ly + cacheRange) * side + dx + lx + cacheRange]);
+                        score = Math.max(score, cache[k][(dy + ly + CACHE_RANGE) * CACHE_SIDE + dx + lx + CACHE_RANGE]);
                     }
                     scores[k] = score; min = Math.min(min, score); mean += score / 4;
                 }
                 double quality = min * .65 + mean * .35;
                 if (quality > bestQuality) {
                     bestQuality = quality; best.minimum = min; best.mean = mean;
-                    best.scores = scores; best.dx = dx; best.dy = dy;
+                    System.arraycopy(scores, 0, best.scores, 0, scores.length);
+                    best.dx = dx; best.dy = dy;
                 }
             }
         }
@@ -107,17 +107,40 @@ public final class VisualMatcher {
         return total == 0 ? 0 : (double) good / total;
     }
 
-    private double correlation(int[] gray, int x, int y, double[] template) {
-        double sum = 0, squares = 0, dot = 0;
-        for (int r = 0, i = 0; r < SIZE; r++) {
-            int offset = (y + r) * WIDTH + x;
-            for (int c = 0; c < SIZE; c++, i++) {
-                int v = gray[offset + c]; sum += v; squares += v * v;
-                dot += template[i] * v;
+    private static void loadPatch(int[] argb, int left, int top, int[] gray, int[] sums, int[] squares) {
+        // Summed-area tables give each candidate's variance with four lookups.
+        // The zero border stays untouched when the arrays are reused for the next icon.
+        for (int y = 0; y < PATCH; y++) {
+            int rowSum = 0, rowSquares = 0;
+            for (int x = 0; x < PATCH; x++) {
+                int p = argb[(top + y) * WIDTH + left + x];
+                int v = (77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8;
+                gray[y * PATCH + x] = v;
+                rowSum += v;
+                rowSquares += v * v;
+                int i = (y + 1) * STRIDE + x + 1;
+                sums[i] = sums[i - STRIDE] + rowSum;
+                squares[i] = squares[i - STRIDE] + rowSquares;
             }
         }
-        double variance = squares - sum * sum / N;
+    }
+
+    private static int windowSum(int[] table, int x, int y) {
+        int top = y * STRIDE + x, bottom = top + SIZE * STRIDE;
+        return table[bottom + SIZE] - table[bottom] - table[top + SIZE] + table[top];
+    }
+
+    private static double correlation(int[] gray, int[] sums, int[] squares, int x, int y, double[] template) {
+        double sum = windowSum(sums, x, y);
+        double variance = windowSum(squares, x, y) - sum * sum / N;
         if (variance < N * 8 * 8) return 0;
+        double dot = 0;
+        for (int r = 0, i = 0; r < SIZE; r++) {
+            int offset = (y + r) * PATCH + x;
+            for (int c = 0; c < SIZE; c++, i++) {
+                dot += template[i] * gray[offset + c];
+            }
+        }
         // Focus changes an icon from white-on-dark to dark-on-white.
         return Math.min(1, Math.abs(dot) / Math.sqrt(variance));
     }

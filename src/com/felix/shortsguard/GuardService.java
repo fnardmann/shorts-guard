@@ -23,7 +23,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class GuardService extends AccessibilityService {
-    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.3";
+    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.4";
+    // AOSP enforces more than 333 ms between screenshot requests.
+    private static final long CAPTURE_INTERVAL = 350, IDLE_INTERVAL = 400, CAPTURE_TIMEOUT = 8000;
     static GuardService current;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -32,6 +34,7 @@ public final class GuardService extends AccessibilityService {
     private final SetupChecks checks = new SetupChecks();
     private boolean busy, dead;
     private long epoch, requestNumber, requestStarted, retryAt;
+    private long captureInterval = CAPTURE_INTERVAL;
     private int youtubeWindow = -1, captureErrors, consecutiveCaptureErrors;
     private String lastError = "None";
     private long lastErrorAt, detectionMs;
@@ -56,7 +59,7 @@ public final class GuardService extends AccessibilityService {
         // Preserve the user's activation across restarts only with valid checks.
         // New installs and YouTube-version changes always start in observation.
         if (!checks.ready()) p.edit().putBoolean("blocking", false).apply();
-        main.post(poll);
+        if (!busy) schedulePoll(SystemClock.uptimeMillis());
     }
 
     private String youtubeVersion() {
@@ -90,9 +93,11 @@ public final class GuardService extends AccessibilityService {
         if (pkg != null) {
             if (YOUTUBE.contentEquals(pkg)) {
                 // Repeated state events inside one YouTube window must not starve detection.
-                if (youtubeWindow != event.getWindowId() || "NOT_YOUTUBE".equals(state))
+                if (youtubeWindow != event.getWindowId() || "NOT_YOUTUBE".equals(state)) {
+                    youtubeWindow = event.getWindowId();
                     invalidate("WAITING", "YouTube window changed; waiting for a fresh frame");
-                youtubeWindow = event.getWindowId();
+                    if (!busy) scheduleNextCapture();
+                }
             } else {
                 youtubeWindow = -1;
                 if (!"NOT_YOUTUBE".equals(state)) invalidate("NOT_YOUTUBE", "Another window is active");
@@ -104,33 +109,55 @@ public final class GuardService extends AccessibilityService {
         epoch++; gate.reset(); latest = null; state = next; detail = why;
     }
 
+    private void schedulePoll(long at) {
+        main.removeCallbacks(poll);
+        if (!dead) main.postAtTime(poll, at);
+    }
+
+    private long nextCaptureAt() {
+        return Math.max(requestStarted + captureInterval, retryAt);
+    }
+
+    private void scheduleNextCapture() {
+        schedulePoll(nextCaptureAt());
+    }
+
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (dead) return;
-            main.postDelayed(this, FrameGate.POLL_INTERVAL);
+            long now = SystemClock.uptimeMillis();
+            if (busy) {
+                // This is the watchdog. Successful frames schedule the next request themselves.
+                fail(requestNumber, epoch, reportToken, "Capture timed out");
+                requestNumber++; // Ignore a late callback from the timed-out request.
+                return;
+            }
             if (!youtubeIsActive()) {
                 youtubeWindow = -1;
                 if (!"NOT_YOUTUBE".equals(state)) invalidate("NOT_YOUTUBE", "Open the official YouTube app");
                 if (reportToken != null) finishReport(reportToken, null, "YouTube lost focus");
+                schedulePoll(now + IDLE_INTERVAL);
+                return;
+            }
+            if (now < nextCaptureAt()) {
+                scheduleNextCapture();
                 return;
             }
             String version = youtubeVersion();
             if (!version.equals(identity)) { clearChecks(version); invalidate("WAITING", "YouTube changed; repeat setup checks"); }
-            if (busy) {
-                if (SystemClock.uptimeMillis() - requestStarted > 8000) {
-                    fail(requestNumber, epoch, reportToken, "Capture timed out");
-                    requestNumber++; // Ignore a late callback from the timed-out request.
-                }
-                return;
-            }
-            if (SystemClock.uptimeMillis() < retryAt) return;
             busy = true;
             final long generation = epoch, number = ++requestNumber;
             final long requestedAt = requestStarted = SystemClock.uptimeMillis();
             final String token = reportToken;
+            schedulePoll(requestedAt + CAPTURE_TIMEOUT);
             try {
                 takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
-                    @Override public void onFailure(int code) { fail(number, generation, token, "Android screenshot error " + code); }
+                    @Override public void onFailure(int code) {
+                        if (dead || number != requestNumber) return;
+                        if (code == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT)
+                            captureInterval = Math.min(1500, captureInterval + 150);
+                        fail(number, generation, token, "Android screenshot error " + code);
+                    }
                     @Override public void onSuccess(final ScreenshotResult result) {
                         final HardwareBuffer buffer = result.getHardwareBuffer();
                         if (dead || number != requestNumber) { buffer.close(); return; }
@@ -160,6 +187,8 @@ public final class GuardService extends AccessibilityService {
                                         @Override public void run() {
                                             if (dead || number != requestNumber) return;
                                             busy = false;
+                                            retryAt = 0;
+                                            scheduleNextCapture();
                                             long now = SystemClock.uptimeMillis();
                                             if (generation != epoch || !youtubeIsActive()) {
                                                 if (token != null) finishReport(token, null, "YouTube window changed during capture");
@@ -170,7 +199,7 @@ public final class GuardService extends AccessibilityService {
                                                 if (token != null) finishReport(token, null, detail);
                                                 return;
                                             }
-                                            consecutiveCaptureErrors = 0; retryAt = 0;
+                                            consecutiveCaptureErrors = 0;
                                             detectionMs = now - requestedAt;
                                             latest = match;
                                             state = !match.matched ? "NO_MATCH" : gate.confirmed ? "SHORTS_CONFIRMED" : "SHORTS_CANDIDATE";
@@ -215,6 +244,7 @@ public final class GuardService extends AccessibilityService {
             invalidate("ERROR", why + "; retrying automatically");
         }
         if (token != null) finishReport(token, null, why);
+        scheduleNextCapture();
     }
 
     JSONObject status() throws Exception {
@@ -230,7 +260,7 @@ public final class GuardService extends AccessibilityService {
         result.put("current", observation).put("checks", new JSONObject().put("short", checks.shorts)
             .put("normal", checks.normal).put("ad", checks.ad).put("ready", checks.ready()));
         result.put("lastAction", new JSONObject().put("description", lastAction).put("atUnixMs", lastActionAt));
-        result.put("timing", new JSONObject().put("pollMs", FrameGate.POLL_INTERVAL)
+        result.put("timing", new JSONObject().put("pollMs", captureInterval)
             .put("detectionMs", detectionMs).put("backAttempts", gate.backAttempts)
             .put("captureErrors", captureErrors).put("consecutiveCaptureErrors", consecutiveCaptureErrors)
             .put("lastError", lastError).put("lastErrorAtUnixMs", lastErrorAt));

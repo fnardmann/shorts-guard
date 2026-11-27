@@ -2,7 +2,7 @@ package com.felix.shortsguard;
 
 /** Main-thread state machine. Every Back decision uses only current, fresh frames. */
 public final class FrameGate {
-    public static final long POLL_INTERVAL = 400, MAX_AGE = 1500, BACK_INTERVAL = 1200;
+    public static final long MAX_AGE = 1500, BACK_INTERVAL = 1200;
     public static final int MAX_BACK_ATTEMPTS = 3;
     public int positives, negatives, backAttempts;
     public boolean confirmed;

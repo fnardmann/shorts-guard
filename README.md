@@ -1,4 +1,4 @@
-# Shorts Guard 0.3.3
+# Shorts Guard 0.3.4
 
 Experimental Shorts blocker for the official YouTube Android TV app. Includes the tested-source APK, so updates do not require a local Android build.
 
@@ -28,6 +28,12 @@ The latest build remains a prototype: hidden controls and changed layouts can pr
 
 
 Start with **START-HERE.md**. This source tree is a rebuild of the earlier prototype, not an additional detector running alongside it.
+
+## Version 0.3.4: shorter capture interval and faster image matching
+
+The app requests a screenshot at least 350 ms after the previous request. When processing takes longer, the next request runs as soon as processing finishes. A stricter firmware limit automatically increases the interval. Matching reads only the four icon search regions and produces the same scores and decisions as 0.3.3 on the reference frames and their noise variants.
+
+An in-place update preserves the saved activation and setup checks for the same YouTube version. Run `bash update.sh` and open YouTube.
 
 ## Version 0.3.3: faster detection and recovery
 

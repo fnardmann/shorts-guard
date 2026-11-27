@@ -1,23 +1,22 @@
-# Shorts Guard 0.3.3 — clean start
+# Shorts Guard 0.3.4 — clean start
 
-This is a rebuilt **prototype** for Philips 55PUS8808/12 and the official YouTube TV app. It runs on the TV after setup. The included APK is version **0.3.3**, package `com.felix.shortsguard`.
+This is a rebuilt **prototype** for Philips 55PUS8808/12 and the official YouTube TV app. It runs on the TV after setup. The included APK is version **0.3.4**, package `com.felix.shortsguard`.
 
 **What is verified:** it compiles, its APK signature verifies, both supplied Short frames (including the card-free live report) are recognized, and the supplied normal-video screenshot is rejected. It also rejects test images with the same four controls pasted onto a normal video or an incomplete Shorts layout.
 
 **What is not verified:** the actual adverts/normal videos that were falsely detected in version 0.2 were never captured. There is no physical TV connected to this workspace. This build therefore includes live setup checks and a report command rather than claiming the real-world false positives are proven fixed.
 
-## Update from 0.3.1 or 0.3.2
+## Update from 0.3.1–0.3.3
 
 With the TV connected through ADB, run:
 
 ```bash
 bash update.sh
-python3 tools/tv.py block
 ```
 
-Existing normal/ad/Short checks remain valid for the same YouTube version. No repeat checks are needed if all three already passed. Toggle Shorts Guard off/on in Accessibility if the service does not reconnect, then run `block` again. Open YouTube and try several Shorts and normal videos.
+Existing normal/ad/Short checks remain valid for the same YouTube version. The update preserves the active mode. If you had paused blocking, run `python3 tools/tv.py block` to resume. Toggle Shorts Guard off/on in Accessibility if the service does not reconnect, then run `block` again. Open YouTube and try several Shorts and normal videos.
 
-Version 0.3.3 checks every 400 ms. Near-exact icons plus the Shorts background can trigger on the first fresh frame; other matches require two frames. Capture/processing and YouTube rendering add latency, so this cannot prevent the first Short image from appearing. Screenshot errors retry automatically. If Back has no effect and a Short is still confirmed, it can retry up to three times, at least 1.2 seconds apart.
+Version 0.3.4 requests captures at least 350 ms apart and processes only the relevant icon regions. Near-exact icons plus the Shorts background can trigger on the first fresh frame; other matches require two frames. Capture/processing and YouTube rendering add latency, so this cannot prevent the first Short image from appearing. Screenshot errors retry automatically. If Back has no effect and a Short is still confirmed, it can retry up to three times, at least 1.2 seconds apart.
 
 **Every `check` and `report` command pauses blocking**, including a successful check. Run `python3 tools/tv.py block` afterward. If updating from 0.3.0 or starting fresh, complete all three setup checks below.
 
@@ -57,7 +56,7 @@ Confirm:
 python3 tools/tv.py status
 ```
 
-The output must include `"appVersion": "0.3.3"`, `"serviceConnected": true` and `"mode": "observe"`.
+The output must include `"appVersion": "0.3.4"`, `"serviceConnected": true` and `"mode": "observe"`.
 
 ## 3. Verify real screens before activation
 
