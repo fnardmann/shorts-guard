@@ -26,16 +26,15 @@ public final class VisualMatcher {
 
     public static final class Result {
         public boolean matched;
-        public boolean icons, background, panels;
+        public boolean icons, background;
         public String reason = "No valid frame";
         public double mean, minimum;
         public double[] scores = new double[4];
         public int dx, dy;
-        public int panelBands;
         public String summary() {
             return String.format(Locale.ROOT,
-                "%s; %s; icons %.2f/%.2f/%.2f/%.2f; background=%s panels=%s",
-                matched ? "SHORTS" : "NO_MATCH", reason, scores[0], scores[1], scores[2], scores[3], background, panels);
+                "%s; %s; icons %.2f/%.2f/%.2f/%.2f; background=%s",
+                matched ? "SHORTS" : "NO_MATCH", reason, scores[0], scores[1], scores[2], scores[3], background);
         }
     }
 
@@ -83,45 +82,13 @@ public final class VisualMatcher {
         int bg = argb[100 * WIDTH + 120];
         best.background = uniform(argb, 40, 40, 260, 500, bg) >= .94
             && uniform(argb, 640 + best.dx, 30 + best.dy, 925 + best.dx, 225 + best.dy, bg) >= .94;
-        // Titles wrap, channel names vary, and focused cards change color.
-        // Look for two broad cards separated by an actual background gap,
-        // instead of assuming that two tiny fixed rectangles have one color.
-        best.panelBands = panelBands(argb, bg, best.dx, best.dy);
-        best.panels = best.panelBands >= 2;
-        best.matched = best.icons && best.background && best.panels;
+        // YouTube 7.32 also renders the Shorts viewer without any cards.
+        // Four matching icons and the Shorts background are sufficient;
+        // the service separately requires three fresh frames before Back.
+        best.matched = best.icons && best.background;
         best.reason = !best.icons ? "Four control icons not confirmed"
-            : !best.background ? "Shorts background layout not confirmed"
-            : !best.panels ? "Two Shorts side-panel bands not confirmed" : "Control row and side layout confirmed";
+            : !best.background ? "Shorts background layout not confirmed" : "Four control icons and Shorts background confirmed";
         return best;
-    }
-
-    private static int panelBands(int[] p, int bg, int dx, int dy) {
-        int bands = 0, cardRows = 0, gapRows = 0;
-        int[] row = new int[11];
-        for (int y = 232; y <= 448; y += 2) {
-            int background = 0;
-            for (int i = 0; i < row.length; i++) {
-                int x = 640 + i * 28 + dx;
-                row[i] = p[(y + dy) * WIDTH + x];
-                if (distance(row[i], bg) <= 12) background++;
-            }
-            boolean card = false;
-            for (int color : row) {
-                if (distance(color, bg) < 10 || distance(row[0], color) > 12 || distance(row[10], color) > 12) continue;
-                int matching = 0;
-                for (int v : row) if (distance(v, color) <= 12) matching++;
-                if (matching >= 8) { card = true; break; }
-            }
-            if (card) { cardRows++; gapRows = 0; }
-            else if (background == row.length) {
-                if (++gapRows >= 2) {
-                    if (cardRows >= 6) bands++;
-                    cardRows = 0;
-                }
-            } else gapRows = 0;
-        }
-        if (cardRows >= 6) bands++;
-        return bands;
     }
 
     private static int distance(int a, int b) {

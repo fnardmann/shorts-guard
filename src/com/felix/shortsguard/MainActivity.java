@@ -26,7 +26,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL); body.setPadding(dp(42), dp(24), dp(42), dp(24)); scroll.addView(body);
-        body.addView(text("Shorts Guard 0.3.1", 29, Color.rgb(128, 203, 196)));
+        body.addView(text("Shorts Guard 0.3.2", 29, Color.rgb(128, 203, 196)));
         body.addView(text("Official YouTube · local visual detection", 18, Color.WHITE));
         status = text("", 16, Color.LTGRAY); body.addView(status);
         button(body, "Enable accessibility service", new View.OnClickListener() {

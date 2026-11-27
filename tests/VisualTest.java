@@ -30,16 +30,21 @@ public final class VisualTest {
         System.out.println("Real normal sample: "+detect(normal).summary());
         check("supplied Shorts",detect(shorts).matched);
         check("supplied normal",!detect(normal).matched);
+        if(args.length>2 && !args[2].isEmpty()) {
+            VisualMatcher.Result reported=detect(load(args[2]));
+            System.out.println("Live reported Short: "+reported.summary());
+            check("reported card-free Short is recognized",reported.matched);
+        }
         int[] changed=normal.clone();row(changed,shorts);
         VisualMatcher.Result pasted=detect(changed);
         check("adversarial normal has all four icons",pasted.icons);
         check("icons alone cannot block a normal frame",!pasted.matched);
         changed=new int[960*540];java.util.Arrays.fill(changed,0xff261c14);row(changed,shorts);
         VisualMatcher.Result noPanels=detect(changed);
-        check("flat background and icons are insufficient",noPanels.icons && noPanels.background && !noPanels.panels && !noPanels.matched);
+        check("card-free viewer with four icons and background matches",noPanels.icons && noPanels.background && noPanels.matched);
         changed=shorts.clone();
         for(int y=350;y<445;y++) for(int x=790;x<930;x++) changed[y*960+x]=0xff261c14;
-        check("missing side panels reject",!detect(changed).matched);
+        check("removing cards does not suppress a matching Shorts viewer",detect(changed).matched);
         changed=shorts.clone();
         for(int y=354;y<399;y++) for(int x=627;x<933;x++) {
             if ((changed[y*960+x]&0xffffff)==0x3c332c) changed[y*960+x]=0xfff1f1f1;
@@ -86,6 +91,8 @@ public final class VisualTest {
         jpeg.setRGB(0,0,960,540,shorts,0,960);
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();ImageIO.write(jpeg,"jpg",bytes);
         check("JPEG variation",detect(pixels(ImageIO.read(new ByteArrayInputStream(bytes.toByteArray())))).matched);
-        System.out.println(checks+" visual checks passed; real fixtures: one Short and one normal video. No real advert or reported false-positive fixture available.");
+        System.out.println(checks+" visual checks passed; real fixtures: "
+            +(args.length>2 && !args[2].isEmpty() ? "two Shorts (including live report)" : "one Short")
+            +" and one normal video. No real advert or older false-positive fixture available.");
     }
 }

@@ -1,14 +1,27 @@
-# Shorts Guard 0.3.1 — clean start
+# Shorts Guard 0.3.2 — clean start
 
-This is a rebuilt **prototype** for Philips 55PUS8808/12 and the official YouTube TV app. It runs on the TV after setup. The included APK is version **0.3.1**, package `com.felix.shortsguard`.
+This is a rebuilt **prototype** for Philips 55PUS8808/12 and the official YouTube TV app. It runs on the TV after setup. The included APK is version **0.3.2**, package `com.felix.shortsguard`.
 
-**What is verified:** it compiles, its APK signature verifies, the supplied Short is recognized, and the supplied normal-video screenshot is rejected. It also rejects test images with the same four controls pasted onto a normal video or an incomplete Shorts layout.
+**What is verified:** it compiles, its APK signature verifies, both supplied Short frames (including the card-free live report) are recognized, and the supplied normal-video screenshot is rejected. It also rejects test images with the same four controls pasted onto a normal video or an incomplete Shorts layout.
 
 **What is not verified:** the actual adverts/normal videos that were falsely detected in version 0.2 were never captured. There is no physical TV connected to this workspace. This build therefore includes live setup checks and a report command rather than claiming the real-world false positives are proven fixed.
 
-## Update from 0.3.0
+## Update from 0.3.1
 
-After `git pull`, run `python3 tools/tv.py install` followed by `python3 tools/tv.py settings`. Toggle Shorts Guard off/on on the TV after the update. Version 0.3.1 resets setup checks because the detection policy changed; repeat the normal/ad/short checks below. A full fresh installation is optional.
+With the TV connected through ADB, run:
+
+```bash
+bash update.sh
+```
+
+This pulls and installs 0.3.2. Existing normal/ad checks remain valid for the same YouTube version. Toggle Shorts Guard off/on in Accessibility if the service does not reconnect. Open a Short with the four controls visible at the right, wait four seconds, then run:
+
+```bash
+python3 tools/tv.py check short
+python3 tools/tv.py block
+```
+
+The Short check must pass before running `block`. Version 0.3.2 removes the incorrect colored-card requirement. It still requires all four icons, the background layout, an active YouTube window and three fresh matching frames. If updating from 0.3.0 or starting fresh, complete all three setup checks below.
 
 ### Unwanted narration
 
@@ -46,7 +59,7 @@ Confirm:
 python3 tools/tv.py status
 ```
 
-The output must include `"appVersion": "0.3.1"`, `"serviceConnected": true` and `"mode": "observe"`.
+The output must include `"appVersion": "0.3.2"`, `"serviceConnected": true` and `"mode": "observe"`.
 
 ## 3. Verify real screens before activation
 

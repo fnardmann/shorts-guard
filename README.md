@@ -1,4 +1,4 @@
-# Shorts Guard 0.3.1
+# Shorts Guard 0.3.2
 
 Experimental Shorts blocker for the official YouTube Android TV app. Includes the tested-source APK, so updates do not require a local Android build.
 
@@ -29,18 +29,18 @@ The latest build remains a prototype: hidden controls and changed layouts can pr
 
 Start with **START-HERE.md**. This source tree is a rebuild of the earlier prototype, not an additional detector running alongside it.
 
-## Version 0.3.1 correction
+## Version 0.3.2 correction
 
-The live 0.3.0 logs supplied during testing confirm icon correlations near 0.99 and a valid background, while the fixed side-panel color samples fail. The updated matcher scans for broad card bands separated by background gaps. Card height, title wrapping and the colors of different cards can vary. It still requires two bands, four high-correlation icons and the background layout.
+The supplied live report reproduces the missed detection in 0.3.1: all four icon correlations are near 0.99 and the background matches, but YouTube 7.32.303 displays title/channel text without colored cards. The card-band requirement was incorrect and is removed. A match now requires the existing four-icon thresholds (each at least 0.90, mean at least 0.94) and the matching Shorts background. The foreground, freshness and three-frame action checks remain in place.
 
-Three additional fixture transformations cover a focused channel card with a different color, text crossing the old fixed sample area, and a missing intermediate card. These are synthetic regressions; the current failing live Short frame has not been supplied, so physical-TV verification is still needed.
+The actual report frame now passes the image regression test, alongside the older card-based Short; the supplied normal-video frame is still rejected. The report image stays private and is not committed. Updating from 0.3.1 preserves completed setup checks for the same YouTube version. Open a Short, run `python3 tools/tv.py check short`, then `python3 tools/tv.py block`.
 
 The service uses visual feedback and has no TTS, audio playback or spoken-output calls. `spokenServices` reports enabled spoken-feedback services without changing them. No claim is made that switching this feedback flag alone fixes the TV's narration.
 
 ## Audit changes
 
 - Removed the entire unverified accessibility ID/label detection path. Only one call site can send Back, after the visual detector, freshness gate, setup checks, mode and foreground checks all agree.
-- Tightened all four icon scores and added matching background and side-panel geometry. A control row alone cannot trigger.
+- Tightened all four icon scores and added a matching Shorts background. A control row alone cannot trigger.
 - Require three unique fresh frames spanning at least 1.5 seconds. Reject future timestamps, duplicates, old frames, gaps and results from an earlier window epoch.
 - Invalidate captures on window changes and after changing mode. Never act outside an awake, active YouTube window.
 - One Back per encounter, with a five-second cooldown and three nonmatches to rearm. No Home fallback.
@@ -50,7 +50,7 @@ The service uses visual feedback and has no TTS, audio playback or spoken-output
 
 ## Verification
 
-The build runs pure Java state-machine/setup tests, Python deployment-tool tests and, when supplied, visual fixture tests. `VALIDATION.txt` is the recorded output for the shipped APK. Only **one real Short and one real normal-video screenshot** are available. Extra image tests are controlled transformations/negative composites, not real advert fixtures. The reported live false-positive frames are unavailable, so that exact failure has not been reproduced. Android lifecycle, capture permission and real Back navigation still require a physical-device check.
+The build runs pure Java state-machine/setup tests, Python deployment-tool tests and, when supplied, visual fixture tests. `VALIDATION.txt` is the recorded output for the shipped APK. **Two real Short frames (including the newly supplied missed-detection report) and one real normal-video screenshot** are tested. Extra image tests are controlled transformations/negative composites, not real advert fixtures. The older false-positive normal/advert frames remain unavailable. Installer-test ADB output is mocked; no physical TV is connected here. Android lifecycle, capture permission and real Back navigation still require a physical-device check.
 
 Visual templates contain small samples of UI icons only. User screenshots, video content and account data are not included in this download. Normal operation does not write images. The explicit report command saves an image/JSON privately on the TV, then exports a ZIP through ADB.
 
@@ -63,7 +63,7 @@ export ANDROID_SDK_ROOT=/absolute/path/to/android-sdk
 bash build.sh
 ```
 
-To run image tests too, set `SHORTS_GUARD_SHORTS_SAMPLE` and `SHORTS_GUARD_NORMAL_SAMPLE` to absolute paths before invoking the build. The fixture images are intentionally not bundled. The direct build script is the verified build path; the included Gradle project can also be opened in Android Studio (AGP 8.9.2, compatible Gradle 8.11.1; no wrapper is bundled).
+To run image tests too, set `SHORTS_GUARD_SHORTS_SAMPLE` and `SHORTS_GUARD_NORMAL_SAMPLE` to absolute paths before invoking the build. Optionally set `SHORTS_GUARD_REPORT_SAMPLE` to a further real Short report image. The fixture images are intentionally not bundled. The direct build script is the verified build path; the included Gradle project can also be opened in Android Studio (AGP 8.9.2, compatible Gradle 8.11.1; no wrapper is bundled).
 
 The development APK is debuggable to support private `run-as` report exports without root. Its explicit command receiver requires Android's DUMP permission, held by ADB shell. The application requests no Internet or shared-storage permission. It listens to window-state package changes to invalidate pending frames but does not walk other apps' UI contents.
 

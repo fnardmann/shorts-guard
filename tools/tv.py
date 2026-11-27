@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean installation and setup for Shorts Guard 0.3.1 on your own TV."""
+"""Clean installation and setup for Shorts Guard 0.3.2 on your own TV."""
 import argparse
 import hashlib
 import json
@@ -46,7 +46,7 @@ def parse_reply(output):
         raise RuntimeError(output.strip())
     m = re.search(r'data="(.*)"\s*$', output, re.S)
     if not m:
-        raise RuntimeError("Missing structured reply. Did you install version 0.3.1?")
+        raise RuntimeError("Missing structured reply. Did you install version 0.3.2?")
     return json.loads(m.group(1))
 
 
@@ -77,7 +77,7 @@ def main():
     pair = sub.add_parser("pair"); pair.add_argument("address")
     for name in ("install", "fresh-install"):
         install = sub.add_parser(name)
-        install.add_argument("--apk", type=Path, default=ROOT / "ShortsGuard-0.3.1.apk")
+        install.add_argument("--apk", type=Path, default=ROOT / "ShortsGuard-0.3.2.apk")
     check = sub.add_parser("check"); check.add_argument("label", choices=["short", "normal", "ad"])
     report = sub.add_parser("report"); report.add_argument("--output", type=Path, default=Path("shorts-guard-report.zip"))
     args = p.parse_args()

@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class GuardService extends AccessibilityService {
-    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.1";
+    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.2";
     static GuardService current;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -206,7 +206,7 @@ public final class GuardService extends AccessibilityService {
             .put("reason", detail).put("fresh", fresh).put("ageMs", gate.lastFrame < 0 ? -1 : now - gate.lastFrame)
             .put("positiveFrames", gate.positives).put("negativeFrames", gate.negatives);
         if (fresh && latest != null) observation.put("matched", latest.matched).put("scores", new org.json.JSONArray(latest.scores))
-            .put("background", latest.background).put("panels", latest.panels).put("panelBands", latest.panelBands);
+            .put("background", latest.background).put("icons", latest.icons);
         result.put("current", observation).put("checks", new JSONObject().put("short", checks.shorts)
             .put("normal", checks.normal).put("ad", checks.ad).put("ready", checks.ready()));
         result.put("lastAction", new JSONObject().put("description", lastAction).put("atUnixMs", lastActionAt));

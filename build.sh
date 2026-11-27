@@ -16,7 +16,7 @@ java com.sun.tools.javac.Main -source 8 -target 8 -Xlint:-options -d build/test-
 java -cp build/test-classes LogicTest
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 if [[ -n "${SHORTS_GUARD_SHORTS_SAMPLE:-}" && -n "${SHORTS_GUARD_NORMAL_SAMPLE:-}" ]]; then
-    java -Djava.awt.headless=true -cp build/test-classes VisualTest "$SHORTS_GUARD_SHORTS_SAMPLE" "$SHORTS_GUARD_NORMAL_SAMPLE"
+    java -Djava.awt.headless=true -cp build/test-classes VisualTest "$SHORTS_GUARD_SHORTS_SAMPLE" "$SHORTS_GUARD_NORMAL_SAMPLE" "${SHORTS_GUARD_REPORT_SAMPLE:-}"
 fi
 mapfile -t classes < <(find build/classes -name '*.class' -print | sort)
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --lib "$platform" --min-api 30 --output build/dex "${classes[@]}"
@@ -31,7 +31,7 @@ if [[ ! -f "$key_path" ]]; then
     chmod 600 "$key_path"
 fi
 "$bt/apksigner" sign --ks "$key_path" --ks-key-alias shorts-guard --ks-pass pass:android --key-pass pass:android \
-    --out ShortsGuard-0.3.1.apk build/aligned.apk
-"$bt/apksigner" verify --verbose --print-certs ShortsGuard-0.3.1.apk
-sha256sum ShortsGuard-0.3.1.apk > ShortsGuard-0.3.1.apk.sha256
-echo 'Built ShortsGuard-0.3.1.apk'
+    --out ShortsGuard-0.3.2.apk build/aligned.apk
+"$bt/apksigner" verify --verbose --print-certs ShortsGuard-0.3.2.apk
+sha256sum ShortsGuard-0.3.2.apk > ShortsGuard-0.3.2.apk.sha256
+echo 'Built ShortsGuard-0.3.2.apk'
