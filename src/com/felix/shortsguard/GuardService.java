@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class GuardService extends AccessibilityService {
-    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.2";
+    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.3";
     static GuardService current;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -31,7 +31,10 @@ public final class GuardService extends AccessibilityService {
     private final FrameGate gate = new FrameGate();
     private final SetupChecks checks = new SetupChecks();
     private boolean busy, dead;
-    private long epoch, requestNumber, requestStarted;
+    private long epoch, requestNumber, requestStarted, retryAt;
+    private int youtubeWindow = -1, captureErrors, consecutiveCaptureErrors;
+    private String lastError = "None";
+    private long lastErrorAt, detectionMs;
     private String state = "WAITING", detail = "Open YouTube", identity = "", reportToken;
     private long lastActionAt;
     private String lastAction = "None";
@@ -85,8 +88,15 @@ public final class GuardService extends AccessibilityService {
         if (event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence pkg = event.getPackageName();
         if (pkg != null) {
-            if (YOUTUBE.contentEquals(pkg)) invalidate("WAITING", "YouTube window changed; waiting for fresh frames");
-            else invalidate("NOT_YOUTUBE", "Another window is active");
+            if (YOUTUBE.contentEquals(pkg)) {
+                // Repeated state events inside one YouTube window must not starve detection.
+                if (youtubeWindow != event.getWindowId() || "NOT_YOUTUBE".equals(state))
+                    invalidate("WAITING", "YouTube window changed; waiting for a fresh frame");
+                youtubeWindow = event.getWindowId();
+            } else {
+                youtubeWindow = -1;
+                if (!"NOT_YOUTUBE".equals(state)) invalidate("NOT_YOUTUBE", "Another window is active");
+            }
         }
     }
 
@@ -97,8 +107,9 @@ public final class GuardService extends AccessibilityService {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (dead) return;
-            main.postDelayed(this, 1000);
+            main.postDelayed(this, FrameGate.POLL_INTERVAL);
             if (!youtubeIsActive()) {
+                youtubeWindow = -1;
                 if (!"NOT_YOUTUBE".equals(state)) invalidate("NOT_YOUTUBE", "Open the official YouTube app");
                 if (reportToken != null) finishReport(reportToken, null, "YouTube lost focus");
                 return;
@@ -107,12 +118,12 @@ public final class GuardService extends AccessibilityService {
             if (!version.equals(identity)) { clearChecks(version); invalidate("WAITING", "YouTube changed; repeat setup checks"); }
             if (busy) {
                 if (SystemClock.uptimeMillis() - requestStarted > 8000) {
-                    prefs(GuardService.this).edit().putBoolean("blocking", false).apply();
-                    invalidate("ERROR", "Capture timed out; toggle the service off/on");
-                    if (reportToken != null) finishReport(reportToken, null, detail);
+                    fail(requestNumber, epoch, reportToken, "Capture timed out");
+                    requestNumber++; // Ignore a late callback from the timed-out request.
                 }
                 return;
             }
+            if (SystemClock.uptimeMillis() < retryAt) return;
             busy = true;
             final long generation = epoch, number = ++requestNumber;
             final long requestedAt = requestStarted = SystemClock.uptimeMillis();
@@ -122,7 +133,7 @@ public final class GuardService extends AccessibilityService {
                     @Override public void onFailure(int code) { fail(number, generation, token, "Android screenshot error " + code); }
                     @Override public void onSuccess(final ScreenshotResult result) {
                         final HardwareBuffer buffer = result.getHardwareBuffer();
-                        if (dead) { buffer.close(); return; }
+                        if (dead || number != requestNumber) { buffer.close(); return; }
                         worker.execute(new Runnable() {
                             @Override public void run() {
                                 Bitmap hardware = null, software = null, small = null;
@@ -150,12 +161,17 @@ public final class GuardService extends AccessibilityService {
                                             if (dead || number != requestNumber) return;
                                             busy = false;
                                             long now = SystemClock.uptimeMillis();
-                                            if (generation != epoch || !youtubeIsActive() || capturedAt < requestedAt - 50
-                                                || !gate.frame(match.matched, capturedAt, now)) {
+                                            if (generation != epoch || !youtubeIsActive()) {
+                                                if (token != null) finishReport(token, null, "YouTube window changed during capture");
+                                                return;
+                                            }
+                                            if (capturedAt < requestedAt - 50 || !gate.frame(match.matched, match.strong, capturedAt, now)) {
                                                 invalidate("WAITING", "Discarded stale frame; waiting for a fresh screen");
                                                 if (token != null) finishReport(token, null, detail);
                                                 return;
                                             }
+                                            consecutiveCaptureErrors = 0; retryAt = 0;
+                                            detectionMs = now - requestedAt;
                                             latest = match;
                                             state = !match.matched ? "NO_MATCH" : gate.confirmed ? "SHORTS_CONFIRMED" : "SHORTS_CANDIDATE";
                                             detail = match.reason;
@@ -164,7 +180,7 @@ public final class GuardService extends AccessibilityService {
                                                 // The only Back path. Recheck focus and mode at the point of action.
                                                 if (youtubeIsActive() && prefs(GuardService.this).getBoolean("blocking", false)) {
                                                     boolean sent = performGlobalAction(GLOBAL_ACTION_BACK);
-                                                    gate.didBack(now);
+                                                    gate.backAttempted(now);
                                                     lastActionAt = System.currentTimeMillis();
                                                     lastAction = sent ? "Back sent for confirmed visual Shorts layout" : "Android declined Back";
                                                 }
@@ -192,8 +208,12 @@ public final class GuardService extends AccessibilityService {
     private void fail(long number, long generation, String token, String why) {
         if (dead || number != requestNumber) return;
         busy = false;
-        prefs(this).edit().putBoolean("blocking", false).apply();
-        if (generation == epoch) invalidate("ERROR", why);
+        if (generation == epoch) {
+            captureErrors++; consecutiveCaptureErrors++;
+            lastError = why; lastErrorAt = System.currentTimeMillis();
+            retryAt = SystemClock.uptimeMillis() + Math.min(4000, 800L << Math.min(3, consecutiveCaptureErrors - 1));
+            invalidate("ERROR", why + "; retrying automatically");
+        }
         if (token != null) finishReport(token, null, why);
     }
 
@@ -206,10 +226,14 @@ public final class GuardService extends AccessibilityService {
             .put("reason", detail).put("fresh", fresh).put("ageMs", gate.lastFrame < 0 ? -1 : now - gate.lastFrame)
             .put("positiveFrames", gate.positives).put("negativeFrames", gate.negatives);
         if (fresh && latest != null) observation.put("matched", latest.matched).put("scores", new org.json.JSONArray(latest.scores))
-            .put("background", latest.background).put("icons", latest.icons);
+            .put("background", latest.background).put("icons", latest.icons).put("strong", latest.strong);
         result.put("current", observation).put("checks", new JSONObject().put("short", checks.shorts)
             .put("normal", checks.normal).put("ad", checks.ad).put("ready", checks.ready()));
         result.put("lastAction", new JSONObject().put("description", lastAction).put("atUnixMs", lastActionAt));
+        result.put("timing", new JSONObject().put("pollMs", FrameGate.POLL_INTERVAL)
+            .put("detectionMs", detectionMs).put("backAttempts", gate.backAttempts)
+            .put("captureErrors", captureErrors).put("consecutiveCaptureErrors", consecutiveCaptureErrors)
+            .put("lastError", lastError).put("lastErrorAtUnixMs", lastErrorAt));
         result.put("spokenServices", spokenServices());
         return result;
     }
@@ -232,7 +256,7 @@ public final class GuardService extends AccessibilityService {
         if (!version.equals(identity)) { clearChecks(version); invalidate("WAITING", "YouTube changed; repeat setup checks"); }
         if (blocking && !checks.ready()) throw new IllegalStateException("Complete short, normal and ad setup checks first");
         prefs(this).edit().putBoolean("blocking", blocking).apply();
-        invalidate("WAITING", blocking ? "Blocking enabled; waiting for three fresh frames" : "Observation mode; no Back actions");
+        invalidate("WAITING", blocking ? "Blocking enabled; waiting for a fresh Shorts match" : "Observation mode; no Back actions");
         return status();
     }
 

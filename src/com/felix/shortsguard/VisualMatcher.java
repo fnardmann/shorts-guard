@@ -26,7 +26,7 @@ public final class VisualMatcher {
 
     public static final class Result {
         public boolean matched;
-        public boolean icons, background;
+        public boolean icons, background, strong;
         public String reason = "No valid frame";
         public double mean, minimum;
         public double[] scores = new double[4];
@@ -84,8 +84,9 @@ public final class VisualMatcher {
             && uniform(argb, 640 + best.dx, 30 + best.dy, 925 + best.dx, 225 + best.dy, bg) >= .94;
         // YouTube 7.32 also renders the Shorts viewer without any cards.
         // Four matching icons and the Shorts background are sufficient;
-        // the service separately requires three fresh frames before Back.
+        // near-exact matches can act on one fresh frame; other matches need two.
         best.matched = best.icons && best.background;
+        best.strong = best.matched && best.minimum >= .98 && best.mean >= .985;
         best.reason = !best.icons ? "Four control icons not confirmed"
             : !best.background ? "Shorts background layout not confirmed" : "Four control icons and Shorts background confirmed";
         return best;

@@ -10,7 +10,7 @@ tv=importlib.util.module_from_spec(spec);spec.loader.exec_module(tv)
 
 class ToolTests(unittest.TestCase):
     def test_json_reply(self):
-        obj={"appVersion":"0.3.2","current":{"state":"NO_MATCH"}}
+        obj={"appVersion":"0.3.3","current":{"state":"NO_MATCH"}}
         text='Broadcasting: Intent {...}\nBroadcast completed: result=0, data="'+json.dumps(obj)+'"\n'
         self.assertEqual(tv.parse_reply(text),obj)
     def test_failed_broadcast(self):

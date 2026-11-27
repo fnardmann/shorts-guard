@@ -1,4 +1,4 @@
-# Shorts Guard 0.3.2
+# Shorts Guard 0.3.3
 
 Experimental Shorts blocker for the official YouTube Android TV app. Includes the tested-source APK, so updates do not require a local Android build.
 
@@ -29,11 +29,15 @@ The latest build remains a prototype: hidden controls and changed layouts can pr
 
 Start with **START-HERE.md**. This source tree is a rebuild of the earlier prototype, not an additional detector running alongside it.
 
-## Version 0.3.2 correction
+## Version 0.3.3: faster detection and recovery
 
-The supplied live report reproduces the missed detection in 0.3.1: all four icon correlations are near 0.99 and the background matches, but YouTube 7.32.303 displays title/channel text without colored cards. The card-band requirement was incorrect and is removed. A match now requires the existing four-icon thresholds (each at least 0.90, mean at least 0.94) and the matching Shorts background. The foreground, freshness and three-frame action checks remain in place.
+The screen is checked every 400 ms instead of every second. Near-exact matches (all four icon correlations at least 0.98, mean at least 0.985, plus the Shorts background) can act on the first fresh frame. Other matching frames retain the existing icon/background thresholds and require two samples at least 300 ms apart. This removes the former three-frame / 1.5-second minimum. The actual supplied card-free report qualifies for first-frame detection. Latency still includes YouTube rendering, Android screenshot capture and processing; no physical-TV timing measurement is available here.
 
-The actual report frame now passes the image regression test, alongside the older card-based Short; the supplied normal-video frame is still rejected. The report image stays private and is not committed. Updating from 0.3.1 preserves completed setup checks for the same YouTube version. Open a Short, run `python3 tools/tv.py check short`, then `python3 tools/tv.py block`.
+Repeated state events inside the same YouTube window no longer continually reset the detector. Screenshot errors and timeouts discard the current match and retry automatically with a capped backoff, preserving the user's blocking setting. A timed-out request no longer leaves capture permanently busy, and its late callback is ignored. A still-confirmed Short can receive up to three Back attempts at least 1.2 seconds apart; a fresh nonmatching frame rearms the next encounter. Each attempt requires a new confirmed frame and active YouTube focus. The old five-second cooldown is removed.
+
+Completed setup checks remain valid for the same YouTube version. After `bash update.sh`, run `python3 tools/tv.py block`. A `check` or `report` command deliberately pauses blocking; the tool now explicitly reminds you to enable it again. Status includes `strong`, capture/processing time, capture errors and Back attempt counts for diagnosing further misses.
+
+Version 0.3.2 removed the incorrect colored-card requirement. YouTube 7.32.303 also displays title/channel text directly on the background; both card-based and card-free Shorts are supported. User report images remain private and are not committed.
 
 The service uses visual feedback and has no TTS, audio playback or spoken-output calls. `spokenServices` reports enabled spoken-feedback services without changing them. No claim is made that switching this feedback flag alone fixes the TV's narration.
 
@@ -41,10 +45,10 @@ The service uses visual feedback and has no TTS, audio playback or spoken-output
 
 - Removed the entire unverified accessibility ID/label detection path. Only one call site can send Back, after the visual detector, freshness gate, setup checks, mode and foreground checks all agree.
 - Tightened all four icon scores and added a matching Shorts background. A control row alone cannot trigger.
-- Require three unique fresh frames spanning at least 1.5 seconds. Reject future timestamps, duplicates, old frames, gaps and results from an earlier window epoch.
-- Invalidate captures on window changes and after changing mode. Never act outside an awake, active YouTube window.
-- One Back per encounter, with a five-second cooldown and three nonmatches to rearm. No Home fallback.
-- Explicit live checks for a Short, a normal video and a regular advert. Failed checks, changed YouTube version/build or screenshot errors pause activation.
+- Act on one near-exact fresh frame, otherwise require two matching frames at least 300 ms apart. Reject future timestamps, duplicates, old frames, gaps and results from an earlier window epoch.
+- Invalidate captures on changes of active window and after changing mode. Never act outside an awake, active YouTube window.
+- At most three Back attempts per continuous matching encounter, at least 1.2 seconds apart and each supported by a new confirmed frame. A nonmatch rearms. No Home fallback.
+- Explicit live checks for a Short, a normal video and a regular advert. Failed checks or a changed YouTube version/build pause activation. Screenshot errors discard the match and retry without silently disabling blocking.
 - Structured status separates current classification from action history. All exported images come from the actual detector pipeline and carry a unique request ID.
 - Clean-install command targets only `com.felix.shortsguard`. Checksums and API level are checked before deleting the old installation. No system accessibility-setting edits.
 

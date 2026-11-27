@@ -34,11 +34,12 @@ public final class VisualTest {
             VisualMatcher.Result reported=detect(load(args[2]));
             System.out.println("Live reported Short: "+reported.summary());
             check("reported card-free Short is recognized",reported.matched);
+            check("reported near-exact icons qualify for first-frame action",reported.strong);
         }
         int[] changed=normal.clone();row(changed,shorts);
         VisualMatcher.Result pasted=detect(changed);
         check("adversarial normal has all four icons",pasted.icons);
-        check("icons alone cannot block a normal frame",!pasted.matched);
+        check("icons alone cannot block a normal frame",!pasted.matched && !pasted.strong);
         changed=new int[960*540];java.util.Arrays.fill(changed,0xff261c14);row(changed,shorts);
         VisualMatcher.Result noPanels=detect(changed);
         check("card-free viewer with four icons and background matches",noPanels.icons && noPanels.background && noPanels.matched);

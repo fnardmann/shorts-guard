@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean installation and setup for Shorts Guard 0.3.2 on your own TV."""
+"""Clean installation and setup for Shorts Guard 0.3.3 on your own TV."""
 import argparse
 import hashlib
 import json
@@ -46,7 +46,7 @@ def parse_reply(output):
         raise RuntimeError(output.strip())
     m = re.search(r'data="(.*)"\s*$', output, re.S)
     if not m:
-        raise RuntimeError("Missing structured reply. Did you install version 0.3.2?")
+        raise RuntimeError("Missing structured reply. Did you install version 0.3.3?")
     return json.loads(m.group(1))
 
 
@@ -77,7 +77,7 @@ def main():
     pair = sub.add_parser("pair"); pair.add_argument("address")
     for name in ("install", "fresh-install"):
         install = sub.add_parser(name)
-        install.add_argument("--apk", type=Path, default=ROOT / "ShortsGuard-0.3.2.apk")
+        install.add_argument("--apk", type=Path, default=ROOT / "ShortsGuard-0.3.3.apk")
     check = sub.add_parser("check"); check.add_argument("label", choices=["short", "normal", "ad"])
     report = sub.add_parser("report"); report.add_argument("--output", type=Path, default=Path("shorts-guard-report.zip"))
     args = p.parse_args()
@@ -119,7 +119,11 @@ def main():
         result = control(prefix, "check", "--es", "label", args.label)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if not result.get("passed"):
-            raise RuntimeError("Check failed. Keep observation mode on; wait 3–4 seconds on the correct screen and retry. If it still fails, run report.")
+            raise RuntimeError("Check failed. Blocking is paused. Keep the correct screen visible for 2 seconds and retry; if it still fails, run report.")
+        if result.get("status", {}).get("checks", {}).get("ready"):
+            print("Check passed. Blocking is paused; enable it with: python3 tools/tv.py block")
+        else:
+            print("Check passed. Blocking is paused; complete the remaining setup checks, then run: python3 tools/tv.py block")
     elif args.command == "report":
         token = uuid.uuid4().hex
         control(prefix, "report", "--es", "request_id", token)

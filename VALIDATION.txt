@@ -1,7 +1,7 @@
-Validation note: installer-test ADB output below is MOCKED; no physical TV is connected.
+Validation note: installer-test ADB output below is MOCKED; no physical TV or live latency measurement is available.
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-33 state-machine and setup checks passed
+36 state-machine and setup checks passed
 test_checksum (test_tv.ToolTests.test_checksum) ... ok
 test_clean_install_only_removes_guard (test_tv.ToolTests.test_clean_install_only_removes_guard) ... ok
 test_connect_refusal_is_failure_even_when_adb_returns_zero (test_tv.ToolTests.test_connect_refusal_is_failure_even_when_adb_returns_zero) ... ok
@@ -13,7 +13,7 @@ test_selected_device (test_tv.ToolTests.test_selected_device) ... ok
 test_shell_quote (test_tv.ToolTests.test_shell_quote) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 0.005s
+Ran 9 tests in 0.004s
 
 OK
 Removed the old Shorts Guard app and its settings.
@@ -24,7 +24,7 @@ failed to connect: Connection refused
 Real Shorts sample: SHORTS; Four control icons and Shorts background confirmed; icons 0.99/0.99/0.99/0.99; background=true
 Real normal sample: NO_MATCH; Four control icons not confirmed; icons 0.28/0.25/0.28/0.30; background=false
 Live reported Short: SHORTS; Four control icons and Shorts background confirmed; icons 0.99/0.99/0.99/0.99; background=true
-22 visual checks passed; real fixtures: two Shorts (including live report) and one normal video. No real advert or older false-positive fixture available.
+23 visual checks passed; real fixtures: two Shorts (including live report) and one normal video. No real advert or older false-positive fixture available.
 Verifies
 Verified using v1 scheme (JAR signing): false
 Verified using v2 scheme (APK Signature Scheme v2): false
@@ -42,4 +42,4 @@ Signer #1 key size (bits): 2048
 Signer #1 public key SHA-256 digest: 8e0dca530d003096d1baf6fadebc71ccd54b745e98732f6ea0cbfead4f685fa0
 Signer #1 public key SHA-1 digest: fdd34adabbe6ad5c29734d2c8405febb43827130
 Signer #1 public key MD5 digest: 40df7ab54f731b66d69a1b1140f9eb20
-Built ShortsGuard-0.3.2.apk
+Built ShortsGuard-0.3.3.apk
