@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' version '8.9.2' }
+
+android {
+    namespace 'com.felix.shortsguard'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.felix.shortsguard'
+        minSdk 30
+        targetSdk 35
+        versionCode 4
+        versionName '0.3.1'
+    }
+    sourceSets {
+        main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res'] }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

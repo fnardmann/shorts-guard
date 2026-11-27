@@ -1,0 +1,12 @@
+/build/
+/.gradle/
+/local.properties
+/.signing/
+/captures/
+__pycache__/
+*.py[cod]
+*.keystore
+*.jks
+*.idsig
+shorts-guard-report*.zip
+*.log

@@ -1,0 +1,9 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#80CBC4</item>
+        <item name="android:windowBackground">#101820</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <string name="service_description">Checks YouTube screen images locally for the Shorts controls and layout. Presses Back only after setup checks and activation. New installations start paused. Watches window changes to discard stale results. No Internet access. Images are discarded unless you explicitly request a diagnostic report.</string>
+</resources>
