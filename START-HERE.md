@@ -1,12 +1,12 @@
-# Shorts Guard 0.3.4 — clean start
+# Shorts Guard 0.3.5 — clean start
 
-This is a rebuilt **prototype** for Philips 55PUS8808/12 and the official YouTube TV app. It runs on the TV after setup. The included APK is version **0.3.4**, package `com.felix.shortsguard`.
+This is a rebuilt **prototype** for Philips 55PUS8808/12 and the official YouTube TV app. It runs on the TV after setup. The included APK is version **0.3.5**, package `com.felix.shortsguard`.
 
-**What is verified:** it compiles, its APK signature verifies, both supplied Short frames (including the card-free live report) are recognized, and the supplied normal-video screenshot is rejected. It also rejects test images with the same four controls pasted onto a normal video or an incomplete Shorts layout.
+**What is verified:** the APK builds and its signature verifies. All four supplied Shorts reports from YouTube 8.03.302 are recognized, including the sponsored Shorts viewer with two controls. The supplied regular advert and normal video are rejected. The earlier reference frames and synthetic tests also pass.
 
-**What is not verified:** the actual adverts/normal videos that were falsely detected in version 0.2 were never captured. There is no physical TV connected to this workspace. This build therefore includes live setup checks and a report command rather than claiming the real-world false positives are proven fixed.
+**What is not verified:** no physical TV is connected here. Back-action behavior, screenshot timing and other YouTube layouts still need a live TV check.
 
-## Update from 0.3.1–0.3.3
+## Update from 0.3.1–0.3.4
 
 With the TV connected through ADB, run:
 
@@ -14,11 +14,11 @@ With the TV connected through ADB, run:
 bash update.sh
 ```
 
-Existing normal/ad/Short checks remain valid for the same YouTube version. The update preserves the active mode. If you had paused blocking, run `python3 tools/tv.py block` to resume. Toggle Shorts Guard off/on in Accessibility if the service does not reconnect, then run `block` again. Open YouTube and try several Shorts and normal videos.
+Version 0.3.5 expands detection to sponsored Shorts (heart/menu, framed video and background). It keeps the existing signing identity for an in-place update. Because the detection policy changes, previous checks are cleared and blocking pauses. Open YouTube, complete the three checks below, then run `python3 tools/tv.py block`. A sponsored Short counts as a **Short**; the **ad** check must be an advert before/during a normal long video.
 
-Version 0.3.4 requests captures at least 350 ms apart and processes only the relevant icon regions. Near-exact icons plus the Shorts background can trigger on the first fresh frame; other matches require two frames. Capture/processing and YouTube rendering add latency, so this cannot prevent the first Short image from appearing. Screenshot errors retry automatically. If Back has no effect and a Short is still confirmed, it can retry up to three times, at least 1.2 seconds apart.
+Version 0.3.5 requests captures at least 350 ms apart and processes only relevant icon regions. Near-exact four-icon matches plus the Shorts background can trigger on the first fresh frame. Sponsored Shorts always need two matching frames. Capture/processing and YouTube rendering add latency. Screenshot errors retry automatically. If Back has no effect and a Short is still confirmed, it can retry up to three times, at least 1.2 seconds apart.
 
-**Every `check` and `report` command pauses blocking**, including a successful check. Run `python3 tools/tv.py block` afterward. If updating from 0.3.0 or starting fresh, complete all three setup checks below.
+**Every `check` and `report` command pauses blocking**, including a successful check. Run `python3 tools/tv.py block` afterward. Uploading reports does not complete the setup checks on your TV.
 
 ### Unwanted narration
 
@@ -56,7 +56,7 @@ Confirm:
 python3 tools/tv.py status
 ```
 
-The output must include `"appVersion": "0.3.4"`, `"serviceConnected": true` and `"mode": "observe"`.
+The output must include `"appVersion": "0.3.5"`, `"serviceConnected": true` and `"mode": "observe"`.
 
 ## 3. Verify real screens before activation
 
@@ -66,11 +66,11 @@ Open the official YouTube app. Before **each** command below, navigate to the de
 | --- | --- | --- |
 | A normal long video, with player controls visible | `python3 tools/tv.py check normal` | `"passed": true` |
 | A regular advert playing before/during a normal video | `python3 tools/tv.py check ad` | `"passed": true` |
-| A playing Short, with heart/comment/remix/menu controls visible at the right | `python3 tools/tv.py check short` | `"passed": true` |
+| A playing Short, with four controls, or sponsored Short with heart/menu and the framed video | `python3 tools/tv.py check short` | `"passed": true` |
 
 All three must pass before blocking can be enabled. Every check pauses blocking. A failed check revokes that check. The app does not independently know whether you labeled the correct screen, so these manual labels matter. The advert check can be completed when the next normal-video advert appears.
 
-If a check fails, stay in observation mode and use the report command below on that screen. A changed Shorts layout can produce a missed detection; this build prefers leaving a video alone when the layout is uncertain.
+If a check fails, stay in observation mode and use the report command below on that screen. The ad check must use an advert in a normal long video, not a sponsored Short. A changed Shorts layout can produce a missed detection; this build prefers leaving a video alone when the layout is uncertain.
 
 ## 4. Enable blocking
 
@@ -80,7 +80,7 @@ After the three checks pass:
 python3 tools/tv.py block
 ```
 
-The TV app also has an **Enable blocking** button once setup is complete. Try a Short, a normal video and an advert again. It should press Back on the first fresh near-exact match, otherwise after two matching frames. The controls must be visible; rendering, capture and processing contribute to the delay.
+The TV app also has an **Enable blocking** button once setup is complete. Try a Short, a normal video and an advert again. It should press Back on the first fresh near-exact match, otherwise after two matching frames. Sponsored Shorts always require two frames. The controls must be visible; rendering, capture and processing contribute to the delay.
 
 The computer can now be switched off. The setting is retained across service restarts while the checks remain valid; Android/Philips must keep the accessibility service enabled. A YouTube version change clears the checks and returns to observation mode. Screenshot errors discard the current match and retry automatically without changing the blocking setting.
 
@@ -112,7 +112,7 @@ Reports are saved only when explicitly requested. Normal operation keeps screen 
 
 ## Reading status correctly
 
-`current.state` describes the latest observation: `NO_MATCH`, `SHORTS_CANDIDATE`, `SHORTS_CONFIRMED`, `WAITING`, `STALE`, `NOT_YOUTUBE` or `ERROR`. Freshness and age are explicit. `lastAction` is separate history with its own timestamp; it does not mean the current screen is Shorts.
+`current.state` describes the latest observation: `NO_MATCH`, `SHORTS_CANDIDATE`, `SHORTS_CONFIRMED`, `WAITING`, `STALE`, `NOT_YOUTUBE` or `ERROR`. Freshness and age are explicit. `current.layout` identifies `shorts`, `shorts-ad`, or `none`; `scores` contains four or two icon scores for the selected layout. `lastAction` is separate history with its own timestamp; it does not mean the current screen is Shorts.
 
 Opening Shorts Guard's own screen makes `NOT_YOUTUBE` correct. Use the computer's `status` command while YouTube remains visible to inspect live detection.
 
@@ -124,7 +124,7 @@ python3 tools/tv.py --serial 192.168.1.50:5555 status
 
 ## Remaining limits
 
-- Recognizes the specific Shorts control layout supplied earlier. Hidden controls, changed icon shapes, focused side panels or future UI changes can prevent detection.
+- Recognizes the calibrated four-control layout and sponsored heart/menu layout from YouTube 8.03.302. Hidden controls, changed icon shapes, focused side panels or future UI changes can prevent detection.
 - It exits playback; it does not remove Shorts thumbnails or menus.
 - The visual layout remains a heuristic. Three manual checks reduce setup errors but cannot prove every future screen will be classified correctly.
 - Sends at most three Back attempts per continuous matching encounter, at least 1.2 seconds apart. Each attempt requires a new confirmed frame. A fresh nonmatching frame rearms the next encounter.

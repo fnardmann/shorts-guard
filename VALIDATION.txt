@@ -1,7 +1,12 @@
-Installer test ADB output is mocked. No physical TV was connected.
+Shorts Guard 0.3.5 validation
+YouTube reports: 8.03.302 (803302320). Four labeled Shorts (1–4), one regular advert and one normal video.
+No physical TV was connected. Installer ADB calls are mocked. Original reports/screenshots remain private and external to git.
+The legacy VisualTest suite below uses three earlier reference frames; ReportTest covers the six new reports.
+
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 36 state-machine and setup checks passed
+15 synthetic sponsored-layout checks passed
 test_checksum (test_tv.ToolTests.test_checksum) ... ok
 test_clean_install_only_removes_guard (test_tv.ToolTests.test_clean_install_only_removes_guard) ... ok
 test_connect_refusal_is_failure_even_when_adb_returns_zero (test_tv.ToolTests.test_connect_refusal_is_failure_even_when_adb_returns_zero) ... ok
@@ -21,10 +26,17 @@ Success
 Success
 On the TV, enable Shorts Guard in Accessibility. Start in observation mode; follow START-HERE.md.
 failed to connect: Connection refused
-Real Shorts sample: SHORTS; Four control icons and Shorts background confirmed; icons 0.99/0.99/0.99/0.99; background=true
-Real normal sample: NO_MATCH; Four control icons not confirmed; icons 0.28/0.25/0.28/0.30; background=false
-Live reported Short: SHORTS; Four control icons and Shorts background confirmed; icons 0.99/0.99/0.99/0.99; background=true
+Real Shorts sample: SHORTS; Four control icons and Shorts background confirmed; layout=shorts; scores=[0.9925903648321923, 0.9899618790080281, 0.990197715088378, 0.9906511609268994]; background=true
+Real normal sample: NO_MATCH; Four control icons not confirmed; layout=none; scores=[0.27895051968533824, 0.24846648174429448, 0.2804038693932143, 0.3046384498148152]; background=false
+Live reported Short: SHORTS; Four control icons and Shorts background confirmed; layout=shorts; scores=[0.9922870664056916, 0.9905633002014714, 0.9902094597967595, 0.9903184605924654]; background=true
 23 visual checks passed; real fixtures: two Shorts (including live report) and one normal video. No real advert or older false-positive fixture available.
+shorts-guard-report-1: SHORTS; Four control icons and Shorts background confirmed; layout=shorts; scores=[0.9924680321575614, 0.9905876617441427, 0.9903104547038208, 0.9904711898832793]; background=true
+shorts-guard-report-2: SHORTS; Four control icons and Shorts background confirmed; layout=shorts; scores=[0.9921231707093366, 0.9905814883248076, 0.9900482584957211, 0.9903746053255346]; background=true
+shorts-guard-report-3: SHORTS; Heart, menu and framed sponsored Shorts layout confirmed; layout=shorts-ad; scores=[0.9923125306025365, 0.9906454291411361]; background=true
+shorts-guard-report-4: SHORTS; Four control icons and Shorts background confirmed; layout=shorts; scores=[0.9924654249497301, 0.9905453819416934, 0.9903178440674888, 0.990403920960212]; background=true
+shorts-guard-report-commercial: NO_MATCH; Four control icons not confirmed; layout=none; scores=[0.2599550255653971, 0.17480883498888464, 0.1708168169926215, 0.30610498265097275]; background=false
+shorts-guard-report-video: NO_MATCH; Four control icons not confirmed; layout=none; scores=[0.21774141361889965, 0.15560356537038114, 0.0, 0.0]; background=false
+Six real report classifications and sponsored Short confirmation passed
 Verifies
 Verified using v1 scheme (JAR signing): false
 Verified using v2 scheme (APK Signature Scheme v2): false
@@ -42,10 +54,7 @@ Signer #1 key size (bits): 2048
 Signer #1 public key SHA-256 digest: 8e0dca530d003096d1baf6fadebc71ccd54b745e98732f6ea0cbfead4f685fa0
 Signer #1 public key SHA-1 digest: fdd34adabbe6ad5c29734d2c8405febb43827130
 Signer #1 public key MD5 digest: 40df7ab54f731b66d69a1b1140f9eb20
-Built ShortsGuard-0.3.4.apk
+Built ShortsGuard-0.3.5.apk
 
-Desktop comparison against 0.3.3: identical scores and decisions across three reference frames and 48 noise variants.
-Fixture 1: previous 2.88 ms, current 1.50 ms (desktop median, matcher only)
-Fixture 2: previous 2.54 ms, current 1.16 ms (desktop median, matcher only)
-Fixture 3: previous 2.34 ms, current 1.18 ms (desktop median, matcher only)
-Identical scores and decisions for all fixtures and noise variants.
+Signing certificate SHA-256 matches the shipped 0.3.4 APK, enabling in-place updates.
+Detection policy revision 5 invalidates previous setup checks; rerun the three checks and enable blocking explicitly.
