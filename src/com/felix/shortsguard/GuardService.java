@@ -23,7 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class GuardService extends AccessibilityService {
-    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.4";
+    static final String YOUTUBE = "com.google.android.youtube.tv", VERSION = "0.3.5";
     // AOSP enforces more than 333 ms between screenshot requests.
     private static final long CAPTURE_INTERVAL = 350, IDLE_INTERVAL = 400, CAPTURE_TIMEOUT = 8000;
     static GuardService current;
@@ -50,12 +50,12 @@ public final class GuardService extends AccessibilityService {
         String version = youtubeVersion();
         identity = version;
         SharedPreferences p = prefs(this);
-        if (p.getInt("policyRevision", 0) == 4 && version.equals(p.getString("youtubeVersion", ""))) {
+        if (p.getInt("policyRevision", 0) == 5 && version.equals(p.getString("youtubeVersion", ""))) {
             checks.shorts = p.getBoolean("checkShort", false);
             checks.normal = p.getBoolean("checkNormal", false);
             checks.ad = p.getBoolean("checkAd", false);
         } else clearChecks(version);
-        p.edit().putInt("policyRevision", 4).apply();
+        p.edit().putInt("policyRevision", 5).apply();
         // Preserve the user's activation across restarts only with valid checks.
         // New installs and YouTube-version changes always start in observation.
         if (!checks.ready()) p.edit().putBoolean("blocking", false).apply();
@@ -256,7 +256,7 @@ public final class GuardService extends AccessibilityService {
             .put("reason", detail).put("fresh", fresh).put("ageMs", gate.lastFrame < 0 ? -1 : now - gate.lastFrame)
             .put("positiveFrames", gate.positives).put("negativeFrames", gate.negatives);
         if (fresh && latest != null) observation.put("matched", latest.matched).put("scores", new org.json.JSONArray(latest.scores))
-            .put("background", latest.background).put("icons", latest.icons).put("strong", latest.strong);
+            .put("layout", latest.layout).put("background", latest.background).put("icons", latest.icons).put("strong", latest.strong);
         result.put("current", observation).put("checks", new JSONObject().put("short", checks.shorts)
             .put("normal", checks.normal).put("ad", checks.ad).put("ready", checks.ready()));
         result.put("lastAction", new JSONObject().put("description", lastAction).put("atUnixMs", lastActionAt));
